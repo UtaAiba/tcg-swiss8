@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TCGスイスドロー対戦ツール</title>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+:root{--bg:#0f1117;--surface:#161b2e;--card:#1e2340;--border:#2d3358;--primary:#6c63ff;--primary-h:#5a52e0;--success:#4ade80;--danger:#f87171;--warn:#fbbf24;--text:#e2e8f0;--muted:#8892b0;--radius:10px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+button{cursor:pointer;border:none;border-radius:6px;padding:8px 16px;font-size:14px;font-weight:600;transition:.15s}
+button.primary{background:var(--primary);color:#fff}button.primary:hover{background:var(--primary-h)}
+button.secondary{background:var(--card);color:var(--text);border:1px solid var(--border)}button.secondary:hover{background:var(--border)}
+button.danger{background:#b91c1c;color:#fff}button.danger:hover{background:#991b1b}
+button.win-btn{background:#6b2727;color:#fca5a5;border:1px solid #8b3535}button.win-btn:hover{background:#7c3030}
+button.warn-btn{background:#b45309;color:#fff}button.warn-btn:hover{background:#92400e}
+button.sm{padding:5px 10px;font-size:12px}
+input,select,textarea{background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:8px 12px;font-size:14px;width:100%;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--primary)}
+input[type=checkbox]{width:auto;accent-color:var(--primary)}
+label{font-size:13px;color:var(--muted);display:block;margin-bottom:4px}
+.form-group{margin-bottom:16px}
+header{background:var(--surface);border-bottom:1px solid var(--border);padding:0 20px;display:flex;align-items:center;height:56px;gap:12px}
+header h1{font-size:18px;font-weight:700}
+header .subtitle{font-size:12px;color:var(--muted)}
+.container{max-width:900px;margin:0 auto;padding:20px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:16px}
+.card h2{font-size:16px;margin-bottom:16px}
+.tabs{display:flex;gap:4px;margin-bottom:20px;border-bottom:1px solid var(--border)}
+.tab{padding:10px 20px;cursor:pointer;color:var(--muted);font-size:14px;font-weight:600;border-bottom:2px solid transparent;transition:.15s;background:none;border-radius:0}
+.tab:hover{color:var(--text)}.tab.active{color:var(--primary);border-bottom-color:var(--primary)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--muted);font-size:12px;font-weight:600;padding:8px 10px;border-bottom:1px solid var(--border)}
+td{padding:10px;border-bottom:1px solid var(--border);vertical-align:middle}
+tr:last-child td{border-bottom:none}tr:hover td{background:rgba(255,255,255,.03)}
+.badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700}
+.badge.win{background:rgba(107,39,39,.4);color:#fca5a5}.badge.lose{background:rgba(136,146,176,.15);color:var(--muted)}
+.badge.draw{background:rgba(251,191,36,.15);color:var(--warn)}.badge.dbloss{background:rgba(100,100,120,.2);color:var(--muted)}
+.badge.bye{background:rgba(108,99,255,.15);color:var(--primary)}.badge.pending{background:rgba(136,146,176,.15);color:var(--muted)}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:600px){.two-col{grid-template-columns:1fr}}
+.match-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:16px;margin-bottom:10px}
+.match-card .vs{font-size:13px;color:var(--muted);margin-bottom:8px}
+.match-card .players{font-size:16px;font-weight:700;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.result-btn-group{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.result-btn-group button{flex:1;min-width:80px}
+.alert{border-radius:8px;padding:12px 16px;font-size:14px;margin-bottom:16px}
+.alert.info{background:rgba(108,99,255,.15);border:1px solid rgba(108,99,255,.3);color:#a5a0ff}
+.alert.success{background:rgba(74,222,128,.1);border:1px solid rgba(74,222,128,.3);color:var(--success)}
+.alert.warn{background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.3);color:var(--warn)}
+.alert.danger{background:rgba(107,39,39,.25);border:1px solid rgba(139,53,53,.5);color:#fca5a5}
+.rank-1{color:#ffd700;font-weight:700}.rank-2{color:#c0c0c0;font-weight:700}.rank-3{color:#cd7f32;font-weight:700}
+.csv-area{font-family:monospace;font-size:13px;height:120px;resize:vertical}
+.flex{display:flex;gap:8px;align-items:center}
+.t-list-item{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:16px 20px;margin-bottom:10px;display:flex;align-items:center;gap:12px}
+.t-list-item .t-name{font-weight:700;font-size:16px;flex:1}
+.t-list-item .t-meta{font-size:12px;color:var(--muted)}
+.loading{text-align:center;padding:60px 20px;color:var(--muted)}
+.step{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 16px;margin-bottom:10px;font-size:13px}
+.step strong{color:var(--primary)}
+#toast{position:fixed;bottom:24px;right:24px;background:#1e2340;border:1px solid var(--border);border-radius:8px;padding:12px 20px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:999}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="app"><div class="loading">読み込み中...</div></div>
+<div id="toast"></div>
+<script>
+// ============================================================
+//  FIREBASE
+// ============================================================
+let fbDb = null;
+const FB_ROOT = 'tcg_swiss';
+
+function initFirebase(config) {
+  try {
+    if (firebase.apps.length) firebase.app().delete();
+    firebase.initializeApp(config);
+    fbDb = firebase.database();
+    localStorage.setItem('tcg_fb_config', JSON.stringify(config));
+    return true;
+  } catch(e) { console.error(e); return false; }
+}
+
+// Firebase config を直接埋め込み（全端末で自動接続）
+(function(){
+  const HARDCODED = {
+    apiKey: "AIzaSyArkp_41qf4AwZadzQ40o2JzwhuVLRoA-A",
+    authDomain: "tcg-swiss-41f6a.firebaseapp.com",
+    databaseURL: "https://tcg-swiss-41f6a-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "tcg-swiss-41f6a",
+    storageBucket: "tcg-swiss-41f6a.firebasestorage.app",
+    messagingSenderId: "934638016936",
+    appId: "1:934638016936:web:5809a7d1c6622429b5659d"
+  };
+  initFirebase(HARDCODED);
+})();
+
+// ============================================================
+//  STORAGE
+// ============================================================
+const STORE = {
+  passKey: 'tcg_list_pass',
+  listKey: 'tcg_list_v2',
+
+  async getPass() {
+    if (fbDb) {
+      const s = await fbDb.ref(`${FB_ROOT}/meta/listPassword`).get();
+      if (s.exists()) return s.val();
+    }
+    return localStorage.getItem(this.passKey) || '';
+  },
+  async setPass(p) {
+    localStorage.setItem(this.passKey, p);
+    if (fbDb) await fbDb.ref(`${FB_ROOT}/meta/listPassword`).set(p);
+  },
+  async getList() {
+    if (fbDb) {
+      const s = await fbDb.ref(`${FB_ROOT}/meta/tournaments`).get();
+      if (s.exists()) return Object.values(s.val());
+      return [];
+    }
+    try { return JSON.parse(localStorage.getItem(this.listKey)) || []; } catch { return []; }
+  },
+  async saveList(list) {
+    const obj = {}; for (const t of list) obj[t.id] = t;
+    if (fbDb) await fbDb.ref(`${FB_ROOT}/meta/tournaments`).set(obj);
+    localStorage.setItem(this.listKey, JSON.stringify(list));
+  },
+  async getData(tid) {
+    if (fbDb) {
+      const s = await fbDb.ref(`${FB_ROOT}/data/${tid}`).get();
+      if (s.exists()) {
+        const v = s.val();
+        return {
+          tournament: v.tournament || null,
+          players: v.players ? Object.values(v.players) : [],
+          pairings: v.pairings ? Object.values(v.pairings).map(p=>({...p, result: p.result??null, reportedBy: p.reportedBy??null})) : []
+        };
+      }
+      return emptyData();
+    }
+    try { return JSON.parse(localStorage.getItem(`tcg_data_v2_${tid}`)) || emptyData(); } catch { return emptyData(); }
+  },
+  async saveData(tid, data) {
+    if (fbDb) {
+      const po = {}, ro = {};
+      for (const p of data.players) po[p.id] = p;
+      for (const p of data.pairings) ro[p.id] = p;
+      await fbDb.ref(`${FB_ROOT}/data/${tid}`).set({ tournament: data.tournament, players: po, pairings: ro });
+    }
+    localStorage.setItem(`tcg_data_v2_${tid}`, JSON.stringify(data));
+  },
+  async deleteData(tid) {
+    if (fbDb) await fbDb.ref(`${FB_ROOT}/data/${tid}`).remove();
+    localStorage.removeItem(`tcg_data_v2_${tid}`);
+  }
+};
+
+function emptyData() { return { tournament: null, players: [], pairings: [] }; }
+
+let TL = [];
+let currentTid = null;
+let S = emptyData();
+let playerListener = null;
+let playerListenerTid = null;
+let isPlayerRendering = false;
+
+async function save() {
+  if (!currentTid) return;
+  await STORE.saveData(currentTid, S);
+  TL = TL.map(t => t.id === currentTid ? {
+    ...t, name: S.tournament?.name, status: S.tournament?.status,
+    currentRound: S.tournament?.currentRound, totalRounds: S.tournament?.totalRounds,
+    playerCount: S.players.length
+  } : t);
+  await STORE.saveList(TL);
+}
+
+async function loadTournament(tid) {
+  if (currentTid !== tid) { currentTid = tid; S = await STORE.getData(tid); }
+}
+
+// ============================================================
+//  GAME LOGIC
+// ============================================================
+function uid() { return Math.random().toString(36).slice(2, 10); }
+function genPin() {
+  if (S.players.length === 0) return '0001';
+  return String(Math.max(...S.players.map(p => parseInt(p.pin)||0))+1).padStart(4,'0');
+}
+function getPlayerById(id) { return S.players.find(p => p.id === id); }
+function getPlayerByPin(pin) { return S.players.find(p => p.pin === pin); }
+
+function getMatches(playerId) {
+  const r = S.tournament?.currentRound ?? 0;
+  return S.pairings.filter(p => p.result !== null && p.round <= r &&
+    (p.player1Id === playerId || p.player2Id === playerId));
+}
+function getPoints(playerId) {
+  let pts = 0;
+  for (const m of S.pairings) {
+    if (m.result === null || m.round > (S.tournament?.currentRound ?? 0)) continue;
+    const isP1 = m.player1Id === playerId, isP2 = m.player2Id === playerId;
+    if (!isP1 && !isP2) continue;
+    if (m.player2Id === 'BYE' && isP1) { pts += 3; continue; }
+    if (m.result === '1-0') pts += isP1 ? 3 : 0;
+    else if (m.result === '0-1') pts += isP2 ? 3 : 0;
+    else if (m.result === '0.5-0.5') pts += 1;
+  }
+  return pts;
+}
+function getWinRate(playerId) {
+  const matches = getMatches(playerId).filter(m => m.player2Id !== 'BYE');
+  if (!matches.length) return 0;
+  let w = 0;
+  for (const m of matches) {
+    const isP1 = m.player1Id === playerId;
+    if (m.result === '1-0' && isP1) w++;
+    else if (m.result === '0-1' && !isP1) w++;
+    else if (m.result === '0.5-0.5') w += 0.5;
+  }
+  return w / matches.length;
+}
+const FLOOR = 1/3;
+function flr(v) { return Math.max(v, FLOOR); }
+function getOpponents(playerId) {
+  return getMatches(playerId).map(m => ({ id: m.player1Id === playerId ? m.player2Id : m.player1Id, isBye: m.player2Id === 'BYE' }));
+}
+function getOPP(playerId) {
+  const opps = getOpponents(playerId);
+  if (!opps.length) return 0;
+  return opps.map(o => o.isBye ? FLOOR : flr(getWinRate(o.id))).reduce((a,b)=>a+b,0) / opps.length;
+}
+function getOPP2(playerId) {
+  const opps = getOpponents(playerId).filter(o => !o.isBye);
+  if (!opps.length) return 0;
+  return opps.map(o => flr(getOPP(o.id))).reduce((a,b)=>a+b,0) / opps.length;
+}
+function pct(v) { return (v*100).toFixed(2)+'%'; }
+function getStandings() {
+  return [...S.players].sort((a,b) => {
+    const pd = getPoints(b.id)-getPoints(a.id); if (pd) return pd;
+    const od = getOPP(b.id)-getOPP(a.id); if (Math.abs(od)>1e-9) return od;
+    return getOPP2(b.id)-getOPP2(a.id);
+  }).map((p,i) => ({ rank:i+1, player:p, points:getPoints(p.id), opp:getOPP(p.id), opp2:getOPP2(p.id) }));
+}
+function getUndefeatedCount() {
+  const r = S.tournament?.currentRound ?? 0;
+  if (!r) return 0;
+  return S.players.filter(p => getPoints(p.id) === r*3).length;
+}
+
+// ============================================================
+//  SWISS PAIRING
+// ============================================================
+function shuffle(arr) {
+  for (let i=arr.length-1;i>0;i--) { const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; }
+  return arr;
+}
+function hasPaired(a,b) {
+  return S.pairings.some(p=>(p.player1Id===a&&p.player2Id===b)||(p.player1Id===b&&p.player2Id===a));
+}
+function generateSwissPairings(round) {
+  const pg={};
+  for (const p of S.players) { const pts=getPoints(p.id); if (!pg[pts]) pg[pts]=[]; pg[pts].push(p); }
+  const sorted = Object.keys(pg).map(Number).sort((a,b)=>b-a).flatMap(pts=>shuffle(pg[pts]));
+  let byePlayer=null, pool=[...sorted];
+  if (pool.length%2!==0) {
+    for (let i=pool.length-1;i>=0;i--) { if (!pool[i].hasReceivedBye) { byePlayer=pool.splice(i,1)[0]; break; } }
+    if (!byePlayer) byePlayer=pool.pop();
+  }
+  const paired=[], used=new Set(), newPairings=[];
+  function tryPair(idx) {
+    if (idx>=pool.length) return true;
+    if (used.has(pool[idx].id)) return tryPair(idx+1);
+    for (let pass=0;pass<2;pass++) {
+      for (let j=idx+1;j<pool.length;j++) {
+        if (used.has(pool[j].id)) continue;
+        if (pass===0&&hasPaired(pool[idx].id,pool[j].id)) continue;
+        paired.push([pool[idx],pool[j]]); used.add(pool[idx].id); used.add(pool[j].id);
+        if (tryPair(idx+1)) return true;
+        paired.pop(); used.delete(pool[idx].id); used.delete(pool[j].id);
+      }
+    }
+    return false;
+  }
+  tryPair(0);
+  paired.forEach(([p1,p2],i) => newPairings.push({id:uid(),round,table:i+1,player1Id:p1.id,player2Id:p2.id,result:null,reportedBy:null}));
+  if (byePlayer) {
+    newPairings.push({id:uid(),round,table:0,player1Id:byePlayer.id,player2Id:'BYE',result:'1-0',reportedBy:'system'});
+    S.players = S.players.map(p => p.id===byePlayer.id ? {...p,hasReceivedBye:true} : p);
+  }
+  return newPairings;
+}
+
+// ============================================================
+//  ROUTING
+// ============================================================
+function getHash() { return location.hash.replace(/^#\/?/,'') || ''; }
+function setHash(h) { location.hash = h; }
+function tHash(path) { return `t/${currentTid}/${path}`; }
+function goT(path) { setHash(tHash(path)); }
+
+window.addEventListener('hashchange', () => render());
+window.addEventListener('DOMContentLoaded', () => render());
+
+async function render() {
+  const hash = getHash();
+  if (hash.startsWith('t/')) {
+    const rest = hash.slice(2);
+    const slash = rest.indexOf('/');
+    const tid = slash===-1 ? rest : rest.slice(0,slash);
+    const sub = slash===-1 ? '' : rest.slice(slash+1);
+    // プレイヤーログイン・プレイヤーページはFirebaseなしでも先にルーティング
+    if (sub==='player') { await loadTournament(tid); renderPlayerLogin(); return; }
+    if (sub.startsWith('player/')) { await loadTournament(tid); setupPlayerListener(tid); renderPlayer(sub.slice(7)); return; }
+    await loadTournament(tid);
+    if (!S.tournament) { await renderList(); return; }
+    if (sub==='admin'||sub.startsWith('admin/')) renderAdmin(sub);
+    else renderTHome();
+  } else {
+    await renderList();
+  }
+}
+
+// ============================================================
+//  TOAST
+// ============================================================
+let toastTimer;
+function toast(msg) {
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove('show'),2500);
+}
+
+// ============================================================
+//  FIREBASE SETUP SCREEN
+// ============================================================
+function renderFirebaseSetup() {
+  document.getElementById('app').innerHTML = `
+    <header><h1>🎴 TCGスイスドロー</h1></header>
+    <div class="container">
+      <div class="card">
+        <h2>🔥 Firebase設定（初回のみ）</h2>
+        <p style="color:var(--muted);font-size:13px;margin-bottom:16px">
+          他のスマートフォンからリアルタイムでアクセスするためにFirebaseの設定が必要です。
+        </p>
+        <div style="margin-bottom:16px">
+          <div class="step">① <strong>firebase.google.com</strong> にアクセスしてGoogleアカウントでログイン</div>
+          <div class="step">② 「プロジェクトを作成」→ 名前を入力 → 作成完了</div>
+          <div class="step">③ 左メニュー「構築」→「Realtime Database」→「データベースを作成」→「テストモードで開始」</div>
+          <div class="step">④ プロジェクトのトップ画面で「&lt;/&gt;」ウェブアプリを追加 → アプリ名を入力 → <strong>firebaseConfig の中身をコピー</strong></div>
+          <div class="step">⑤ 下のテキストエリアに貼り付けて「保存」</div>
+        </div>
+        <div class="form-group">
+          <label>firebaseConfig の内容（{ } ごとペースト）</label>
+          <textarea id="fb-config-input" class="csv-area" style="height:160px;font-family:monospace;font-size:12px" placeholder='{\n  "apiKey": "AIza...",\n  "authDomain": "...",\n  "databaseURL": "https://...",\n  "projectId": "...",\n  "storageBucket": "...",\n  "messagingSenderId": "...",\n  "appId": "..."\n}'></textarea>
+        </div>
+        <div class="flex" style="gap:8px;flex-wrap:wrap">
+          <button class="primary" id="btn-fb-save">保存して続ける</button>
+        </div>
+      </div>
+    </div>
+  `;
+  document.getElementById('btn-fb-save').onclick = async () => {
+    let raw = document.getElementById('fb-config-input').value.trim();
+    // Allow pasting as JS object literal (with or without const firebaseConfig = )
+    raw = raw.replace(/^[\s\S]*?firebaseConfig\s*=\s*/, '').replace(/;?\s*$/, '');
+    try {
+      // Convert JS object to JSON (handle unquoted keys)
+      const json = raw.replace(/([{,]\s*)([a-zA-Z_]\w*)(\s*:)/g, '$1"$2"$3');
+      const config = JSON.parse(json);
+      if (!config.databaseURL) { toast('databaseURL が見つかりません。Realtime Databaseを作成しましたか？'); return; }
+      if (initFirebase(config)) {
+        toast('Firebase設定完了！');
+        await renderList();
+      } else toast('設定に失敗しました。内容を確認してください。');
+    } catch(e) { toast('JSONの形式が正しくありません: ' + e.message); }
+  };
+}
+
+// ============================================================
+//  LIST AUTH
+// ============================================================
+function isListAuthed() { return sessionStorage.getItem('tcg_list_auth')==='1'; }
+
+async function renderList() {
+  if (!fbDb) { toast('Firebase接続に失敗しました。ページをリロードしてください。'); return; }
+  TL = await STORE.getList();
+  const storedPass = await STORE.getPass();
+  if (!storedPass) { renderListSetup(); return; }
+  if (!isListAuthed()) { renderListLogin(); return; }
+  renderListMain();
+}
+
+function renderListSetup() {
+  document.getElementById('app').innerHTML = `
+    <header><h1>🎴 TCGスイスドロー</h1></header>
+    <div class="container">
+      <div class="card" style="max-width:400px;margin:40px auto">
+        <h2>🔐 初回セットアップ</h2>
+        <p style="color:var(--muted);font-size:13px;margin-bottom:16px">大会一覧へのアクセスに使う管理パスワードを設定してください。</p>
+        <div class="form-group"><label>管理パスワード</label><input id="setup-pass" type="password"></div>
+        <div class="form-group"><label>確認</label><input id="setup-pass2" type="password"></div>
+        <button class="primary" id="btn-setup">設定して開始</button>
+      </div>
+    </div>
+  `;
+  document.getElementById('btn-setup').onclick = async () => {
+    const p1=document.getElementById('setup-pass').value;
+    const p2=document.getElementById('setup-pass2').value;
+    if (!p1) { toast('パスワードを入力してください'); return; }
+    if (p1!==p2) { toast('パスワードが一致しません'); return; }
+    await STORE.setPass(p1);
+    sessionStorage.setItem('tcg_list_auth','1');
+    renderListMain();
+  };
+}
+
+function renderListLogin() {
+  document.getElementById('app').innerHTML = `
+    <header><h1>🎴 TCGスイスドロー</h1></header>
+    <div class="container">
+      <div class="card" style="max-width:360px;margin:40px auto">
+        <h2>🔐 管理者ログイン</h2>
+        <div class="form-group"><label>管理パスワード</label><input id="list-pass" type="password" autofocus></div>
+        <button class="primary" id="btn-list-login">ログイン</button>
+      </div>
+    </div>
+  `;
+  const doLogin = async () => {
+    const stored = await STORE.getPass();
+    if (document.getElementById('list-pass').value===stored) {
+      sessionStorage.setItem('tcg_list_auth','1'); renderListMain();
+    } else toast('パスワードが違います');
+  };
+  document.getElementById('btn-list-login').onclick = doLogin;
+  document.getElementById('list-pass').addEventListener('keydown', e=>{ if(e.key==='Enter') doLogin(); });
+}
+
+function renderListMain() {
+  document.getElementById('app').innerHTML = `
+    <header><h1>🎴 TCGスイスドロー</h1>
+      <button class="secondary sm" style="margin-left:auto" onclick="resetFirebase()">Firebase設定変更</button>
+    </header>
+    <div class="container">
+      <div class="card">
+        <h2>新規大会を作成</h2>
+        <div class="form-group"><label>大会名</label><input id="t-name" placeholder="例: 第1回TCG大会"></div>
+        <div class="two-col">
+          <div class="form-group"><label>ラウンド数</label><input id="t-rounds" type="number" value="4" min="1" max="15"></div>
+          <div class="form-group"><label>管理者パスワード</label><input id="t-pass" type="password" placeholder="管理者用パスワード"></div>
+        </div>
+        <div class="form-group" style="display:flex;align-items:center;gap:8px">
+          <input type="checkbox" id="t-draw" checked>
+          <label for="t-draw" style="margin:0;cursor:pointer">引き分けあり（チェックなし → 両者敗北）</label>
+        </div>
+        <button class="primary" id="btn-create">大会を作成する</button>
+      </div>
+      ${TL.length > 0 ? `
+      <div class="card">
+        <h2>大会一覧</h2>
+        ${TL.map(t=>`
+          <div class="t-list-item">
+            <div>
+              <div class="t-name">${escHtml(t.name||'無名大会')}</div>
+              <div class="t-meta">${t.status==='finished'?'終了':`R${t.currentRound||0}/${t.totalRounds||'?'}`} | ${t.playerCount||0}名 | ${new Date(t.createdAt).toLocaleDateString('ja-JP')}</div>
+            </div>
+            <button class="primary sm" onclick="enterTournament('${t.id}')">入場</button>
+            <button class="danger sm" onclick="deleteTournament('${t.id}','${escHtml(t.name||'')}')">削除</button>
+          </div>
+        `).join('')}
+      </div>` : ''}
+    </div>
+  `;
+  document.getElementById('btn-create').onclick = async () => {
+    const name=document.getElementById('t-name').value.trim();
+    const rounds=parseInt(document.getElementById('t-rounds').value);
+    const pass=document.getElementById('t-pass').value;
+    const allowDraw=document.getElementById('t-draw').checked;
+    if (!name) { toast('大会名を入力してください'); return; }
+    if (!pass) { toast('パスワードを入力してください'); return; }
+    const id=uid();
+    TL.push({id,name,status:'setup',currentRound:0,totalRounds:rounds,playerCount:0,createdAt:Date.now()});
+    currentTid=id;
+    S={tournament:{id,name,totalRounds:rounds,currentRound:0,status:'setup',adminPassword:pass,allowDraw,createdAt:Date.now()},players:[],pairings:[]};
+    await save();
+    sessionStorage.setItem(`tcg_admin_${id}`,'1');
+    toast('大会を作成しました！');
+    goT('admin/rounds');
+  };
+}
+
+window.enterTournament = tid => setHash(`t/${tid}`);
+window.deleteTournament = async (tid, name) => {
+  if (!confirm(`「${name}」を削除しますか？`)) return;
+  TL = TL.filter(t=>t.id!==tid);
+  await STORE.saveList(TL); await STORE.deleteData(tid);
+  sessionStorage.removeItem(`tcg_admin_${tid}`);
+  toast('削除しました'); renderListMain();
+};
+window.resetFirebase = () => {
+  if (!confirm('Firebase設定をリセットします。よろしいですか？')) return;
+  localStorage.removeItem('tcg_fb_config'); fbDb=null; location.reload();
+};
+
+// ============================================================
+//  TOURNAMENT HOME
+// ============================================================
+function renderTHome() {
+  const t=S.tournament;
+  document.getElementById('app').innerHTML = `
+    <header>
+      <button class="secondary sm" onclick="setHash('')">← 大会一覧</button>
+      <h1>${escHtml(t.name)}</h1>
+      <span class="subtitle">${t.status==='finished'?'終了':`R${t.currentRound}/${t.totalRounds}`} | ${S.players.length}名</span>
+    </header>
+    <div class="container">
+      <div class="card">
+        <button class="primary" onclick="goT('admin')">管理者ページへ</button>
+      </div>
+    </div>
+  `;
+}
+
+// ============================================================
+//  ADMIN
+// ============================================================
+function isAdminAuthed() { return sessionStorage.getItem(`tcg_admin_${currentTid}`)==='1'; }
+let adminTab='rounds';
+
+function renderAdmin(sub) {
+  if (!isAdminAuthed()) { renderAdminLogin(); return; }
+  const tf=sub.split('/')[1];
+  if (tf&&['players','rounds','standings'].includes(tf)) adminTab=tf;
+  document.getElementById('app').innerHTML = `
+    <header>
+      <button class="secondary sm" onclick="goT('')">← ホーム</button>
+      <h1>管理者パネル</h1><span class="subtitle">${escHtml(S.tournament.name)}</span>
+    </header>
+    <div class="container">
+      <div class="tabs">
+        <button class="tab ${adminTab==='players'?'active':''}" onclick="switchAdminTab('players')">👥 プレイヤー</button>
+        <button class="tab ${adminTab==='rounds'?'active':''}" onclick="switchAdminTab('rounds')">⚔️ ラウンド</button>
+        <button class="tab ${adminTab==='standings'?'active':''}" onclick="switchAdminTab('standings')">🏅 順位表</button>
+      </div>
+      <div id="admin-content"></div>
+    </div>
+  `;
+  renderAdminTab();
+}
+window.switchAdminTab = tab => { adminTab=tab; goT('admin/'+tab); renderAdminTab(); };
+
+function renderAdminTab() {
+  const el=document.getElementById('admin-content'); if (!el) return;
+  if (adminTab==='players') el.innerHTML=renderAdminPlayers();
+  else if (adminTab==='rounds') el.innerHTML=renderAdminRounds();
+  else if (adminTab==='standings') el.innerHTML=renderAdminStandings();
+  bindAdminTab();
+}
+
+function renderAdminLogin() {
+  document.getElementById('app').innerHTML = `
+    <header><button class="secondary sm" onclick="goT('')">← ホーム</button><h1>管理者ログイン</h1></header>
+    <div class="container">
+      <div class="card" style="max-width:360px;margin:40px auto">
+        <h2>🔐 パスワード確認</h2>
+        <div class="form-group"><label>管理者パスワード</label><input id="admin-pass" type="password" autofocus></div>
+        <button class="primary" id="btn-auth">ログイン</button>
+      </div>
+    </div>
+  `;
+  const doAuth = () => {
+    if (document.getElementById('admin-pass').value===S.tournament.adminPassword) {
+      sessionStorage.setItem(`tcg_admin_${currentTid}`,'1'); renderAdmin('admin/rounds');
+    } else toast('パスワードが違います');
+  };
+  document.getElementById('btn-auth').onclick=doAuth;
+  document.getElementById('admin-pass').addEventListener('keydown',e=>{ if(e.key==='Enter') doAuth(); });
+}
+
+function renderAdminPlayers() {
+  const base=location.origin+location.pathname;
+  return `
+    <div class="card"><h2>参加者追加</h2>
+      <div class="two-col">
+        <div>
+          <div class="form-group"><label>名前</label><input id="add-name" placeholder="プレイヤー名"></div>
+          <div class="form-group"><label>デッキ（任意）</label><input id="add-deck" placeholder="省略可"></div>
+          <button class="primary" id="btn-add-player">追加</button>
+        </div>
+        <div>
+          <div class="form-group"><label>CSVで一括追加（名前,デッキ）</label>
+            <textarea id="csv-input" class="csv-area" placeholder="田中太郎,赤単アグロ&#10;佐藤花子&#10;鈴木次郎,青白"></textarea>
+          </div>
+          <button class="secondary" id="btn-csv">CSVを取り込む</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>参加者一覧 <span style="color:var(--muted);font-size:13px;font-weight:400">${S.players.length}名</span></h2>
+      <div class="alert info" style="margin-bottom:12px">
+        プレイヤーログインURL: <strong>${base}#${tHash('player')}</strong>
+      </div>
+      ${S.players.length===0?'<p style="color:var(--muted)">まだ参加者がいません</p>':`
+      <table>
+        <thead><tr><th>#</th><th>名前</th><th>デッキ</th><th>PIN</th><th></th></tr></thead>
+        <tbody>
+          ${S.players.map((p,i)=>`
+            <tr>
+              <td style="color:var(--muted)">${i+1}</td>
+              <td><strong style="color:var(--success)">${escHtml(p.name)}</strong></td>
+              <td style="color:var(--muted)">${escHtml(p.deck||'—')}</td>
+              <td style="font-family:monospace;font-weight:700;font-size:16px;color:var(--success)">${p.pin}</td>
+              <td><button class="danger sm" onclick="removePlayer('${p.id}')">削除</button></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>`}
+    </div>
+  `;
+}
+
+function renderAdminRounds() {
+  const t=S.tournament, cur=t.currentRound;
+  const rp=S.pairings.filter(p=>p.round===cur);
+  const allDone=rp.length>0&&rp.every(p=>p.result!==null);
+  const finished=t.status==='finished';
+  const canEarlyEnd=allDone&&!finished&&cur>0&&cur<t.totalRounds&&getUndefeatedCount()===1;
+  const allowDraw=t.allowDraw!==false;
+  const rl=(m,p1,p2)=>{
+    if(!m.result) return ['未入力','pending'];
+    if(m.player2Id==='BYE') return ['不戦勝','bye'];
+    if(m.result==='1-0') return [p1.name+' 勝利','win'];
+    if(m.result==='0-1') return [p2.name+' 勝利','win'];
+    if(m.result==='0.5-0.5') return ['引き分け','draw'];
+    if(m.result==='0-0') return ['両者敗北','dbloss'];
+    return ['—','pending'];
+  };
+  return `
+    <div class="card"><h2>ラウンド管理</h2>
+      <div class="flex" style="flex-wrap:wrap;gap:8px;margin-bottom:16px">
+        ${[['現在のラウンド',cur,'var(--primary)'],['総ラウンド数',t.totalRounds,''],['参加者',S.players.length,'']].map(([l,v,c])=>`
+          <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 20px;text-align:center">
+            <div style="font-size:28px;font-weight:800;${c?`color:${c}`:''}}">${v}</div>
+            <div style="font-size:12px;color:var(--muted)">${l}</div>
+          </div>`).join('')}
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 20px;text-align:center">
+          <div style="font-size:14px;font-weight:700;color:${allowDraw?'var(--success)':'var(--warn)'}">${allowDraw?'引き分けあり':'両者敗北あり'}</div>
+          <div style="font-size:12px;color:var(--muted)">ルール</div>
+        </div>
+      </div>
+      ${finished?`<div class="alert success">🏆 大会終了！順位表を確認してください。</div>`:`
+      <div class="flex" style="flex-wrap:wrap;gap:8px">
+        ${cur===0?`<button class="primary" id="btn-next-round">▶ ラウンド1を開始</button>`:
+          cur<t.totalRounds&&allDone?`<button class="primary" id="btn-next-round">▶ ラウンド${cur+1}を開始</button>`:
+          cur>=t.totalRounds&&allDone?`<button class="warn-btn" id="btn-finish">🏁 大会を終了する</button>`:''}
+        ${cur>0?`<button class="secondary" id="btn-reset-round">現ラウンドをリセット</button>`:''}
+      </div>
+      ${canEarlyEnd?`<div class="alert warn" style="margin-top:12px">🌟 全勝プレイヤーが1名になりました。
+        <div style="margin-top:8px"><button class="warn-btn sm" id="btn-early-end">今すぐ大会を終了する</button></div>
+      </div>`:''}`}
+    </div>
+    ${cur>0?`<div class="card"><h2>ラウンド ${cur} 対戦表</h2>
+      ${rp.map(m=>{
+        const p1=getPlayerById(m.player1Id), p2=m.player2Id==='BYE'?null:getPlayerById(m.player2Id);
+        const [label,cls]=rl(m,p1,p2||{name:''});
+        return `<div class="match-card">
+          <div class="vs">${p2?`卓 ${m.table}`:'不戦勝'}</div>
+          <div class="players">
+            <span style="color:var(--success)">${escHtml(p1.name)}</span>
+            ${p2?`<span style="color:var(--muted)">vs</span><span style="color:var(--success)">${escHtml(p2.name)}</span>`:''}
+            <span class="badge ${cls}">${label}</span>
+          </div>
+          ${p2&&!m.result?`<div class="result-btn-group">
+            <button class="win-btn sm" onclick="adminSetResult('${m.id}','1-0')">🏆 ${escHtml(p1.name)}</button>
+            <button class="win-btn sm" onclick="adminSetResult('${m.id}','0-1')">🏆 ${escHtml(p2.name)}</button>
+            ${allowDraw?`<button class="secondary sm" onclick="adminSetResult('${m.id}','0.5-0.5')">🤝 引き分け</button>`
+              :`<button class="secondary sm" onclick="adminSetResult('${m.id}','0-0')">💀 両者敗北</button>`}
+          </div>`:p2&&m.result?`<div style="margin-top:8px"><button class="secondary sm" onclick="adminSetResult('${m.id}',null)">取り消し</button></div>`:''}
+        </div>`;
+      }).join('')}
+    </div>`:''}
+    ${Array.from({length:cur-1},(_,i)=>i+1).reverse().map(r=>{
+      const rms=S.pairings.filter(p=>p.round===r);
+      return `<div class="card"><h2 style="color:var(--muted)">ラウンド ${r}（終了）</h2>
+        ${rms.map(m=>{
+          const p1=getPlayerById(m.player1Id),p2=m.player2Id==='BYE'?null:getPlayerById(m.player2Id);
+          const [label,cls]=rl(m,p1,p2||{name:''});
+          return `<div class="match-card"><div class="players">
+            <span style="color:var(--success)">${escHtml(p1.name)}</span>
+            ${p2?`<span style="color:var(--muted)">vs</span><span style="color:var(--success)">${escHtml(p2.name)}</span>`:''}
+            <span class="badge ${cls}">${label}</span>
+          </div></div>`;
+        }).join('')}
+      </div>`;
+    }).join('')}
+  `;
+}
+
+function renderAdminStandings() {
+  const standings=getStandings();
+  return `<div class="card"><h2>順位表</h2>
+    ${!standings.length?'<p style="color:var(--muted)">参加者がいません</p>':`
+    <table>
+      <thead><tr><th>順位</th><th>名前</th><th>デッキ</th><th>勝ち点</th><th>OPP%</th><th>OPP2%</th></tr></thead>
+      <tbody>
+        ${standings.map(s=>`<tr>
+          <td class="${s.rank<=3?`rank-${s.rank}`:''}">
+            ${s.rank===1?'🥇':s.rank===2?'🥈':s.rank===3?'🥉':s.rank}
+          </td>
+          <td><strong style="color:var(--success)">${escHtml(s.player.name)}</strong></td>
+          <td style="color:var(--muted)">${escHtml(s.player.deck||'—')}</td>
+          <td><strong>${s.points}</strong></td>
+          <td>${pct(s.opp)}</td><td>${pct(s.opp2)}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>`}
+  </div>`;
+}
+
+function bindAdminTab() {
+  const on=(id,fn)=>{ const el=document.getElementById(id); if(el) el.onclick=fn; };
+  on('btn-next-round', async ()=>{
+    if(S.players.length<2){toast('参加者が2名以上必要です');return;}
+    const next=S.tournament.currentRound+1;
+    S.pairings=[...S.pairings,...generateSwissPairings(next)];
+    S.tournament={...S.tournament,currentRound:next};
+    await save(); toast(`ラウンド${next}を開始しました`); renderAdminTab();
+  });
+  on('btn-finish', async ()=>{
+    if(!confirm('大会を終了しますか？'))return;
+    S.tournament={...S.tournament,status:'finished'};
+    await save(); toast('大会を終了しました'); renderAdminTab();
+  });
+  on('btn-early-end', async ()=>{
+    if(!confirm('全勝者1名のため大会を終了しますか？'))return;
+    S.tournament={...S.tournament,status:'finished'};
+    await save(); toast('大会を終了しました'); renderAdminTab();
+  });
+  on('btn-reset-round', async ()=>{
+    if(!confirm('現在のラウンドをリセットしますか？'))return;
+    const r=S.tournament.currentRound;
+    S.pairings=S.pairings.filter(p=>p.round!==r);
+    S.players=S.players.map(p=>({...p,hasReceivedBye:S.pairings.some(m=>m.player1Id===p.id&&m.player2Id==='BYE')}));
+    S.tournament={...S.tournament,currentRound:r-1};
+    await save(); toast('リセットしました'); renderAdminTab();
+  });
+  on('btn-add-player', async ()=>{
+    const name=document.getElementById('add-name').value.trim();
+    const deck=document.getElementById('add-deck').value.trim();
+    if(!name){toast('名前を入力してください');return;}
+    await addPlayer(name,deck);
+    document.getElementById('add-name').value='';
+    document.getElementById('add-deck').value='';
+    renderAdminTab();
+  });
+  on('btn-csv', async ()=>{
+    const csv=document.getElementById('csv-input').value.trim(); if(!csv)return;
+    let count=0;
+    for (const line of csv.split('\n')) {
+      const parts=line.split(','), name=parts[0]?.trim();
+      if(name){await addPlayer(name,parts[1]?.trim()||'');count++;}
+    }
+    document.getElementById('csv-input').value='';
+    toast(`${count}名を追加しました`); renderAdminTab();
+  });
+}
+
+window.adminSetResult = async (pairingId, result) => {
+  S.pairings=S.pairings.map(p=>p.id===pairingId?{...p,result,reportedBy:result===null?null:'admin'}:p);
+  await save(); renderAdminTab();
+};
+window.removePlayer = async (id) => {
+  if(S.tournament.currentRound>0){toast('大会開始後は削除できません');return;}
+  S.players=S.players.filter(p=>p.id!==id);
+  await save(); renderAdminTab();
+};
+async function addPlayer(name,deck) {
+  S.players=[...S.players,{id:uid(),name,deck:deck||'',pin:genPin(),hasReceivedBye:false}];
+  await save();
+}
+
+// ============================================================
+//  PLAYER LOGIN
+// ============================================================
+function renderPlayerLogin() {
+  const tName=S.tournament?.name||'大会';
+  document.getElementById('app').innerHTML = `
+    <header><h1>🎴 ${escHtml(tName)}</h1></header>
+    <div class="container">
+      <div class="card" style="max-width:400px;margin:0 auto 16px;text-align:center">
+        <h2>🔑 プレイヤーログイン</h2>
+        <p style="color:var(--muted);font-size:13px;margin-bottom:20px">下の一覧から自分の名前のPINをタップしてください</p>
+        <div class="form-group">
+          <input id="pl-pin" type="text" inputmode="numeric" maxlength="4" placeholder="0000"
+            style="font-size:32px;font-family:monospace;letter-spacing:8px;text-align:center" autofocus>
+        </div>
+        <button class="primary" id="btn-pl-login" style="width:100%">入場する</button>
+      </div>
+      ${S.players.length>0?`
+      <div class="card">
+        <h2>👥 参加者一覧</h2>
+        <table>
+          <thead><tr><th>#</th><th>名前</th><th>PIN</th></tr></thead>
+          <tbody>
+            ${S.players.map((p,i)=>`
+              <tr>
+                <td style="color:var(--muted)">${i+1}</td>
+                <td><strong style="color:var(--success)">${escHtml(p.name)}</strong></td>
+                <td><span style="font-family:monospace;font-weight:700;font-size:20px;color:var(--primary);cursor:pointer"
+                  onclick="document.getElementById('pl-pin').value='${p.pin}'">${p.pin}</span></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+        <p style="font-size:12px;color:var(--muted);margin-top:10px">PINをタップすると自動入力されます</p>
+      </div>`:''}
+    </div>
+  `;
+  const doLogin=()=>{ const pin=document.getElementById('pl-pin').value.trim(); if(pin) goT('player/'+pin); };
+  document.getElementById('btn-pl-login').onclick=doLogin;
+  document.getElementById('pl-pin').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
+}
+
+// ============================================================
+//  PLAYER VIEW
+// ============================================================
+function setupPlayerListener(tid) {
+  if (playerListenerTid === tid && playerListener) return; // 既に同じtidでリスナー設定済み
+  if (playerListener && playerListenerTid) {
+    fbDb.ref(`${FB_ROOT}/data/${playerListenerTid}`).off('value');
+    playerListener = null;
+  }
+  if (!fbDb) return;
+  playerListenerTid = tid;
+  playerListener = fbDb.ref(`${FB_ROOT}/data/${tid}`).on('value', snap => {
+    if (!snap.exists()) return;
+    const v = snap.val();
+    S = { tournament: v.tournament||null, players: v.players?Object.values(v.players):[], pairings: v.pairings?Object.values(v.pairings).map(p=>({...p, result: p.result??null, reportedBy: p.reportedBy??null})):[] };
+    if (isPlayerRendering) return; // 自分が保存中のトリガーは無視
+    const hash = getHash();
+    if (hash.includes('/player/')) {
+      const pin = hash.split('/').pop();
+      updatePlayerView(pin);
+    }
+  });
+}
+
+// Firebaseリスナーからの差分更新（点滅なし）
+function updatePlayerView(pin) {
+  const content = document.getElementById('player-tab-content');
+  if (!content) { renderPlayer(pin); return; } // まだ描画されていなければ全描画
+  const player = getPlayerByPin(pin);
+  if (!player) return;
+  const myPairing = S.pairings.find(p=>p.round===S.tournament.currentRound&&(p.player1Id===player.id||p.player2Id===player.id));
+  // アクティブなタブを確認
+  const activeTab = document.querySelector('.tab.active');
+  const tabName = activeTab ? activeTab.textContent : '';
+  if (tabName.includes('現在')) content.innerHTML = renderPlayerMatch(player, myPairing);
+  else if (tabName.includes('履歴')) content.innerHTML = renderPlayerHistory(player);
+  else if (tabName.includes('順位')) content.innerHTML = renderPlayerStandings(player);
+  // ヘッダーの得点表示も更新
+  const standings = getStandings(), myRank = standings.find(s=>s.player.id===player.id);
+  const ptEl = document.querySelector('header [style*="primary"]');
+  if (ptEl && myRank) ptEl.textContent = myRank.points + 'pt';
+}
+
+function renderPlayer(pin) {
+  if (!S.tournament) {
+    document.getElementById('app').innerHTML=`<header><h1>🎴 TCGスイスドロー</h1></header>
+      <div class="container"><div class="alert warn">大会情報が見つかりません。管理者に正しいリンクを確認してください。</div></div>`;
+    return;
+  }
+  const player=getPlayerByPin(pin);
+  if (!player) {
+    document.getElementById('app').innerHTML=`
+      <header><button class="secondary sm" onclick="goT('player')">← 戻る</button><h1>プレイヤーページ</h1></header>
+      <div class="container"><div class="alert warn">PIN「${escHtml(pin)}」は見つかりませんでした。</div></div>`;
+    return;
+  }
+  const t=S.tournament, standings=getStandings(), myRank=standings.find(s=>s.player.id===player.id);
+  const curRound=t.currentRound;
+  const myPairing=S.pairings.find(p=>p.round===curRound&&(p.player1Id===player.id||p.player2Id===player.id));
+  document.getElementById('app').innerHTML = `
+    <header>
+      <button class="secondary sm" onclick="goT('player')">← 戻る</button>
+      <div>
+        <div style="font-weight:700;color:var(--success)">${escHtml(player.name)}</div>
+        <div style="font-size:11px;color:var(--muted)">PIN: ${player.pin}</div>
+      </div>
+      ${myRank?`<div style="margin-left:auto;text-align:right"><div style="font-weight:700;color:var(--primary)">${myRank.points}pt</div><div style="font-size:11px;color:var(--muted)">${myRank.rank}位</div></div>`:''}
+    </header>
+    <div class="container">
+      <div class="tabs">
+        <button class="tab active" onclick="playerSwitchTab('match',this)">⚔️ 現在の対戦</button>
+        <button class="tab" onclick="playerSwitchTab('history',this)">📋 履歴</button>
+        <button class="tab" onclick="playerSwitchTab('standings',this)">🏅 順位</button>
+      </div>
+      <div id="player-tab-content">${renderPlayerMatch(player,myPairing)}</div>
+    </div>
+  `;
+}
+
+window.playerSwitchTab=(tab,el)=>{
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active')); el.classList.add('active');
+  const pin=getHash().split('/').pop(), player=getPlayerByPin(pin);
+  const myPairing=S.pairings.find(p=>p.round===S.tournament.currentRound&&(p.player1Id===player.id||p.player2Id===player.id));
+  const content=document.getElementById('player-tab-content');
+  if(tab==='match') content.innerHTML=renderPlayerMatch(player,myPairing);
+  else if(tab==='history') content.innerHTML=renderPlayerHistory(player);
+  else if(tab==='standings') content.innerHTML=renderPlayerStandings(player);
+};
+
+function renderPlayerMatch(player,pairing) {
+  const t=S.tournament, allowDraw=t.allowDraw!==false;
+  if(t.status==='finished') return `<div class="alert success">🏆 大会終了！「順位」タブで確認してください。</div>`;
+  if(!t.currentRound) return `<div class="alert info">大会はまだ開始されていません。</div>`;
+  if(!pairing) return `<div class="alert warn">ラウンド${t.currentRound}の対戦相手が見つかりません。</div>`;
+  const isBye=pairing.player2Id==='BYE';
+  const opp=isBye?null:getPlayerById(pairing.player1Id===player.id?pairing.player2Id:pairing.player1Id);
+  const isP1=pairing.player1Id===player.id;
+  let myResult=null;
+  if(pairing.result!=null){
+    if(isBye) myResult='bye';
+    else if(pairing.result==='0.5-0.5') myResult='draw';
+    else if(pairing.result==='0-0') myResult='dbloss';
+    else if((pairing.result==='1-0'&&isP1)||(pairing.result==='0-1'&&!isP1)) myResult='win';
+    else myResult='lose';
+  }
+  return `<div class="card">
+    <h2>ラウンド ${t.currentRound} / ${t.totalRounds}</h2>
+    ${isBye?`<div class="alert success">今ラウンドは不戦勝です！</div>`:`
+      <div class="match-card">
+        <div class="vs">卓 ${pairing.table}</div>
+        <div class="players">
+          <span style="color:var(--success)">${escHtml(player.name)}</span>
+          <span style="color:var(--muted)">vs</span>
+          <span style="color:var(--success)">${escHtml(opp.name)}</span>
+        </div>
+      </div>
+      ${!pairing.result?`
+      <div class="form-group" style="margin-top:16px"><label>対戦結果を入力してください</label></div>
+      <div class="result-btn-group">
+        <button class="win-btn" onclick="submitResult('${pairing.id}','${player.id}','win')">🏆 自分の勝ち</button>
+        <button class="secondary" onclick="submitResult('${pairing.id}','${player.id}','lose')">敗北</button>
+        ${allowDraw?`<button class="secondary" onclick="submitResult('${pairing.id}','${player.id}','draw')">🤝 引き分け</button>`
+          :`<button class="secondary" onclick="submitResult('${pairing.id}','${player.id}','dbloss')">💀 両者敗北</button>`}
+      </div>`:`
+      <div class="alert ${myResult==='win'?'danger':'warn'}">
+        ${myResult==='win'?'🏆 勝利！':myResult==='lose'?'敗北':myResult==='dbloss'?'💀 両者敗北':'🤝 引き分け'} — 入力済み（取り消しは管理者まで）
+      </div>`}
+    `}
+  </div>`;
+}
+
+function renderPlayerHistory(player) {
+  const matches=S.pairings.filter(p=>p.result!==null&&p.round<=S.tournament.currentRound&&(p.player1Id===player.id||p.player2Id===player.id)).sort((a,b)=>b.round-a.round);
+  if(!matches.length) return `<div class="card"><p style="color:var(--muted)">対戦履歴がありません</p></div>`;
+  return `<div class="card"><h2>対戦履歴</h2>
+    ${matches.map(m=>{
+      const isBye=m.player2Id==='BYE', isP1=m.player1Id===player.id;
+      const opp=isBye?null:getPlayerById(isP1?m.player2Id:m.player1Id);
+      let res,cls;
+      if(isBye){res='不戦勝';cls='bye';}
+      else if(m.result==='0.5-0.5'){res='引き分け';cls='draw';}
+      else if(m.result==='0-0'){res='両者敗北';cls='dbloss';}
+      else if((m.result==='1-0'&&isP1)||(m.result==='0-1'&&!isP1)){res='勝利';cls='win';}
+      else{res='敗北';cls='lose';}
+      return `<div class="match-card"><div class="vs">ラウンド ${m.round}</div>
+        <div class="players">${isBye?'不戦勝':`vs <span style="color:var(--success)">${escHtml(opp.name)}</span>`}
+          <span class="badge ${cls}">${res}</span>
+        </div></div>`;
+    }).join('')}
+  </div>`;
+}
+
+function renderPlayerStandings(player) {
+  return `<div class="card"><h2>現在の順位表</h2>
+    <table>
+      <thead><tr><th>順位</th><th>名前</th><th>勝ち点</th><th>OPP%</th><th>OPP2%</th></tr></thead>
+      <tbody>
+        ${getStandings().map(s=>`<tr style="${s.player.id===player.id?'background:rgba(74,222,128,.07)':''}">
+          <td class="${s.rank<=3?`rank-${s.rank}`:''}">
+            ${s.rank===1?'🥇':s.rank===2?'🥈':s.rank===3?'🥉':s.rank}
+          </td>
+          <td><strong style="color:var(--success)">${escHtml(s.player.name)}</strong>
+            ${s.player.id===player.id?' <span style="color:var(--muted);font-size:11px">◀ あなた</span>':''}
+          </td>
+          <td><strong>${s.points}</strong></td>
+          <td>${pct(s.opp)}</td><td>${pct(s.opp2)}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>
+  </div>`;
+}
+
+window.submitResult = async (pairingId,playerId,outcome) => {
+  const pairing=S.pairings.find(p=>p.id===pairingId);
+  if(!pairing||pairing.result!=null){toast('既に結果が入力されています');return;}
+  const isP1=pairing.player1Id===playerId;
+  let result;
+  if(outcome==='win') result=isP1?'1-0':'0-1';
+  else if(outcome==='lose') result=isP1?'0-1':'1-0';
+  else if(outcome==='draw') result='0.5-0.5';
+  else result='0-0';
+  S.pairings=S.pairings.map(p=>p.id===pairingId?{...p,result,reportedBy:playerId}:p);
+  isPlayerRendering = true;
+  try { await save(); } finally { isPlayerRendering = false; }
+  toast('結果を登録しました！');
+  renderPlayer(getHash().split('/').pop());
+};
+
+function escHtml(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+</script>
+</body>
+</html>
